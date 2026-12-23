@@ -48,16 +48,6 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - name: Debug OIDC claims
-        run: |
-          echo "ROLE ARN length: ${#ROLE}"
-          echo "ROLE ARN account: $(echo "$ROLE" | cut -d: -f5)"
-          TOKEN=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
-          echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | jq '{sub, aud, iss}'
-        env:
-          ROLE: ${{ secrets.AWS_GITHUB_OIDC_ROLE_ARN }}
-
 
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v4
@@ -75,7 +65,14 @@ jobs:
               "docker stop springboot-twitter || true",
               "docker rm springboot-twitter || true",
               "docker pull ${{ secrets.DOCKER_HUB_USERNAME }}/springboot-twitter-linux:latest",
-              "docker run -d --name springboot-twitter -p 8080:8080 -e SPRING_DATASOURCE_URL=jdbc:mysql://${{ secrets.RDS_ENDPOINT }}:3306/twitterdb -e SPRING_DATASOURCE_USERNAME=${{ secrets.RDS_USERNAME }} -e SPRING_DATASOURCE_PASSWORD=${{ secrets.RDS_PASSWORD }} ${{ secrets.DOCKER_HUB_USERNAME }}/springboot-twitter-linux:latest"
+              "docker run -d \
+                --name springboot-twitter \
+                -p 8080:8080 \
+                -e SPRING_DATASOURCE_URL=jdbc:mysql://${{ secrets.RDS_ENDPOINT }}:3306/twitterdb \
+                -e SPRING_DATASOURCE_USERNAME=${{ secrets.RDS_USERNAME }} \
+                -e SPRING_DATASOURCE_PASSWORD=${{ secrets.RDS_PASSWORD }} \
+                -e SPRING_PROFILES_ACTIVE=prod \
+                ${{ secrets.DOCKER_HUB_USERNAME }}/springboot-twitter-linux:latest"
             ]' \
             --region "${{ secrets.AWS_REGION }}" \
             --output text
